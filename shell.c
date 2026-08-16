@@ -1,0 +1,166 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/wait.h>
+#include <fcntl.h>
+
+#include "shell.h"
+
+int main(){
+	
+	char input[1024];
+
+	while(1){
+		printf("miniShell$ ");
+		fflush(stdout);
+
+		fgets(input, sizeof(input), stdin);
+
+		input[strcspn(input, "\n")] = '\0';
+
+		char *args[100];
+		int i = 0;
+
+		char *token = strtok(input, " ");
+
+		while(token != NULL){
+			args[i] = token;
+			i++;
+			token = strtok(NULL, " ");
+		}
+
+		args[i] = NULL;
+
+		if(args[0] == NULL){
+			continue;
+		}
+
+		if(strcmp(args[0], "exit") == 0){
+			break;
+		}
+
+		if(strcmp(args[0], "cd") == 0 || strcmp(args[0], "pwd") == 0){
+			execute_builtin(args);
+			continue;
+		}
+
+		// Checking for output redirection
+		int redirect_in = 0;
+		int redirect_out = 0;
+		int append_out = 0;
+
+		char *input_file = NULL;
+		char *output_file = NULL;
+
+		for(int j=0; args[j] != NULL; j++){
+			if(strcmp(args[j], ">") == 0){
+				redirect_out = 1;
+
+				if(args[j+1] == NULL){
+					printf("miniShell: missing output file\n");
+					redirect_out = 0;
+					break;
+				}
+
+				output_file = args[j+1];
+
+				args[j] = NULL;
+				break;
+			}
+
+			else if(strcmp(args[j], ">>") == 0){
+				append_out = 1;
+
+				if(args[j+1] == NULL){
+					printf("miniShell: missing output file\n");
+					append_out = 0;
+					break;
+				}
+
+				output_file = args[j+1];
+				args[j] = NULL;
+
+				break;
+			}
+			else if(strcmp(args[j], "<") == 0){
+				redirect_in = 1;
+
+				if(args[j+1] == NULL){
+					printf("miniShell: missing input file");
+					redirect_in = 0;
+					break;
+				}
+
+				input_file = args[j+1];
+				args[j] = NULL;
+
+				break;
+			}
+		}
+
+		pid_t pid = fork();
+
+		if(pid < 0){
+			perror("Fork Failed");
+		}
+
+		else if(pid == 0){
+			// Child process
+			
+			if(redirect_in){
+
+				int fd = open(input_file, O_RDONLY);
+
+				if(fd < 0){
+					perror("open");
+					exit(1);
+				}
+
+				if(dup2(fd, STDIN_FILENO) < 0){
+					perror("dup2");
+					close(fd);
+					exit(1);
+				}
+				close(fd);
+			}
+			
+			if(redirect_out || append_out){
+
+				int flags;
+				if(redirect_out){
+					flags = O_WRONLY | O_CREAT | O_TRUNC;
+				}
+				else if(append_out){
+					flags = O_WRONLY | O_CREAT | O_APPEND;
+				}
+
+				int fd = open(output_file,flags,0644);
+
+				if(fd < 0){
+					perror("open");
+					exit(1);
+				}
+
+				// stdout -> file
+				if(dup2(fd, STDOUT_FILENO) < 0){
+					perror("dup2");
+					close(fd);
+					exit(1);
+				}
+
+				close(fd);
+			}
+			// Execute command
+			execvp(args[0],args);
+
+			perror("Command Failed");
+			exit(1);
+		}
+
+		else{
+			waitpid(pid, NULL, 0);
+		}
+	}
+	return 0;
+}
