@@ -8,4 +8,5 @@ set(CMAKE_C_STANDARD_REQUIRED OM)
 add_executable(shell
 	shell.c
 	builtins.c
+	parser.c
 )
