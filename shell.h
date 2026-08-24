@@ -3,6 +3,7 @@
 
 void execute_builtin(char **args);
 void parse_input(char *input, char **args);
-int find_pipe(char **args);
+int count_pipes(char **args);
+void execute_pipeline(char **args);
 
 #endif

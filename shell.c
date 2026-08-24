@@ -22,78 +22,10 @@ int main(){
 		char *args[100];
 		parse_input(input, args);
 
-		// pipe needs to be handeled before the fork()
-		int pipe_pos = find_pipe(args);
-		if(pipe_pos != -1){
-			int pipefd[2];
-
-			if(pipe(pipefd) == -1){
-				perror("pipe");
-				continue;
-			}
-			// To split the command into two
-			args[pipe_pos] = NULL;
-
-			char **left = args;
-			char **right = &args[pipe_pos + 1];
-
-			// first child
-			pid_t pid1 = fork();
-			if(pid1 < 0){
-				perror("fork");
-				close(pipefd[0]);
-				close(pipefd[1]);
-				continue;
-			}
-
-			if(pid1 == 0){
-				close(pipefd[0]);
-
-				if(dup2(pipefd[1], STDOUT_FILENO) < 0){
-					perror("dup2");
-					exit(1);
-				}
-				close(pipefd[1]);
-
-				execvp(left[0],left);
-
-				perror("Command Failed");
-				exit(1);
-			}
-
-			//Second Child
-			pid_t pid2 = fork();
-			if(pid2 < 0){
-				perror("fork");
-				close(pipefd[0]);
-				close(pipefd[1]);
-				waitpid(pid1, NULL, 0);
-				continue;
-			}
-
-			if(pid2 == 0){
-				close(pipefd[1]);
-
-				if(dup2(pipefd[0], STDIN_FILENO) < 0){
-					perror("dup2");
-					exit(1);
-				}
-				close(pipefd[0]);
-				execvp(right[0], right);
-
-				perror("Command Failed");
-				exit(1);
-			}
-
-			// Parent
-			close(pipefd[0]);
-			close(pipefd[1]);
-
-			waitpid(pid1, NULL, 0);
-			waitpid(pid2, NULL, 0);
-
+		if(count_pipes(args) > 0){
+			execute_pipeline(args);
 			continue;
-		}	
+		}
 
 		if(args[0] == NULL){
 			continue;

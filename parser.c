@@ -15,12 +15,14 @@ void parse_input(char *input, char **args){
 	args[i] = NULL;
 }
 
-int find_pipe(char **args){
-	for(int i=0; args[i] != NULL; i++){
+int count_pipes(char ** args){
+	int count=0;
+
+	for(int i=0; args[i]!=NULL; i++){
 		if(strcmp(args[i], "|") == 0){
-			return i;
+			count++;
 		}
 	}
 
-	return -1;
+	return count++;
 }
